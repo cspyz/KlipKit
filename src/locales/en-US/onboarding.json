@@ -1,0 +1,144 @@
+{
+  "actions": {
+    "close": "Close onboarding",
+    "finish": "Start using",
+    "finishKlipKit": "Start Using KlipKit",
+    "next": "Next",
+    "nextToReady": "Next: Permissions & Ready",
+    "previous": "Previous",
+    "skip": "Skip",
+    "start": "Start setup"
+  },
+  "done": {
+    "cards": {
+      "open": {
+        "description": "Use your shortcut to open the clipboard window anytime.",
+        "title": "Quick Open"
+      },
+      "preferences": {
+        "description": "Adjust shortcuts, ignored apps, and window behavior later in Preferences.",
+        "title": "Adjust Anytime"
+      },
+      "search": {
+        "description": "After copying, find content quickly by keyword, type, or source app.",
+        "title": "Instant Search"
+      }
+    },
+    "description": "The key setup is ready. You can start recording, searching, and reusing copied content.",
+    "logoAlt": "KlipKit icon",
+    "title": "Start Using KlipKit"
+  },
+  "ignoreApps": {
+    "description": "Choose source apps that should not be recorded. Password managers, key tools, or temporary windows are good candidates; apps on the right will not be written to clipboard history.",
+    "title": "Set Ignored Apps"
+  },
+  "legacyImport": {
+    "cardDescription": "KlipKit scans the legacy default data directory in read-only mode and follows custom storage directories recorded by previous settings. It will not modify or import anything here.",
+    "cardTitle": "Legacy Data Detection",
+    "description": "Keep only the minimum information needed for the import decision, then choose normal items, favorite items, or both.",
+    "detecting": "Detecting legacy data...",
+    "emptyDescription": "No legacy data found",
+    "importAction": "Import",
+    "importSectionTitle": "Choose what to import",
+    "importSummary": "Imported {{imported}}, skipped {{skipped}}; normal {{normal}}, favorite {{favorite}}.",
+    "noImportableNote": "A legacy directory was found, but no importable history database or history records were found. The detailed scan has been written to the logs for custom storage or database access troubleshooting.",
+    "refresh": "Detect again",
+    "safeNote": "Import only reads the legacy item types you checked. Unchecked types stay out of the current database.",
+    "summary": {
+      "compactItems": "{{count}} importable",
+      "detected": "Detection result",
+      "detectedValue": "Legacy data found",
+      "importable": "Importable items",
+      "itemUnit": "records"
+    },
+    "title": "Legacy Data",
+    "types": {
+      "favorite": "Favorite items",
+      "normal": "Normal items"
+    }
+  },
+  "permissions": {
+    "description": {
+      "macos": "On macOS, KlipKit needs Accessibility and Full Disk Access for the core workflow.",
+      "windows": "On Windows, KlipKit needs administrator launch for some system-level workflows."
+    },
+    "title": "Enable Permissions"
+  },
+  "quickSetup": {
+    "accentCardTitle": "Accent Color",
+    "accentGraphite": "Graphite",
+    "accentIndigo": "Indigo",
+    "accentTeal": "Teal",
+    "accentVermilion": "Vermilion",
+    "compactModeDesc": "Tighter card padding to fit more items on screen",
+    "compactModeLabel": "Compact Card Density",
+    "description": "Pick your theme, accent color, and hotkey in seconds. Everything can be tuned later in Preferences.",
+    "experienceCardTitle": "List & Paste Experience",
+    "openClipboardLabel": "Open KlipKit",
+    "plainPasteDesc": "Strip rich formatting and paste plain text by default",
+    "plainPasteLabel": "Plain-Text Paste Default",
+    "shortcutCardTitle": "Global Hotkey",
+    "themeAuto": "System",
+    "themeCardTitle": "Appearance Theme",
+    "themeDark": "Dark",
+    "themeLight": "Light",
+    "title": "Quick Personalization",
+    "winVDesc": "Replace Windows Win+V with KlipKit",
+    "winVLabel": "Replace Win+V"
+  },
+  "ready": {
+    "autoStartDesc": "Launch quietly in the system tray at login",
+    "autoStartLabel": "Launch at Startup",
+    "description": "Review permissions and background defaults. You're all set to start capturing with KlipKit.",
+    "legacyHint": "Need to import backups or migrate legacy data? Visit Preferences → Storage & About anytime.",
+    "permissionsTitle": "Permissions & Background",
+    "redactSecretsDesc": "Automatically detect and mask passwords, keys, and tokens",
+    "redactSecretsLabel": "Redact Sensitive Secrets",
+    "summaryShortcut": "Open Hotkey",
+    "summaryTheme": "Theme & Accent",
+    "summaryTitle": "Your Setup Summary",
+    "tipPaste": "Paste selected item",
+    "tipPlain": "Paste as plain text",
+    "tipPreview": "Hold to preview",
+    "tipsTitle": "Quick Tips",
+    "title": "Permissions & Ready",
+    "windowsReadyBadge": "Ready"
+  },
+  "shell": {
+    "stepsLabel": "Quick setup steps",
+    "subtitle": "2-Step Quick Setup"
+  },
+  "shortcuts": {
+    "description": "Set common shortcuts. You can change them in Preferences at any time.",
+    "title": "Set Shortcuts"
+  },
+  "steps": {
+    "done": "Done",
+    "ignoreApps": "Ignored Apps",
+    "legacyImport": "Legacy Data",
+    "permissions": "Permissions",
+    "quickSetup": "Quick Setup",
+    "ready": "Ready",
+    "shortcuts": "Shortcuts",
+    "welcome": "Welcome"
+  },
+  "welcome": {
+    "description": "A cross-platform clipboard manager that helps you search, organize, and reuse copied content faster.",
+    "features": {
+      "capture": {
+        "description": "Automatically records text, images, and files so important content does not need to be copied again.",
+        "title": "Auto Capture"
+      },
+      "reuse": {
+        "description": "Use shortcuts, previews, and quick actions to send common content back into your workflow.",
+        "title": "Fast Reuse"
+      },
+      "search": {
+        "description": "Find history quickly by keyword, type, and source app.",
+        "title": "Instant Search"
+      }
+    },
+    "logoAlt": "KlipKit icon",
+    "title": "Welcome to KlipKit"
+  }
+}

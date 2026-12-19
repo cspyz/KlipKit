@@ -1,0 +1,76 @@
+name: build-macos
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: "Target arch (universal / aarch64 / x86_64)"
+        required: false
+        default: "universal"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Verify macOS targets
+        shell: bash
+        run: |
+          rustup show active-toolchain
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustup target list --installed | tee /dev/stderr | grep -qx x86_64-apple-darwin
+          rustup target list --installed | grep -qx aarch64-apple-darwin
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Resolve build args
+        id: args
+        shell: bash
+        run: |
+          case "${{ inputs.arch || 'universal' }}" in
+            universal) echo "target=--target universal-apple-darwin"; echo "dir=universal-apple-darwin" ;;
+            aarch64)   echo "target=--target aarch64-apple-darwin";   echo "dir=aarch64-apple-darwin" ;;
+            x86_64)    echo "target=--target x86_64-apple-darwin";    echo "dir=x86_64-apple-darwin" ;;
+            *) echo "::error::unknown arch"; exit 1 ;;
+          esac >> "$GITHUB_OUTPUT"
+
+      - name: Build dmg
+        run: pnpm tauri build ${{ steps.args.outputs.target }} --bundles dmg
+
+      - name: Show bundle
+        shell: bash
+        run: find "src-tauri/target/${{ steps.args.outputs.dir }}/release/bundle" -maxdepth 2 -type f | head -20
+
+      - name: Upload dmg
+        uses: actions/upload-artifact@v4
+        with:
+          name: klipkit-macos-${{ inputs.arch || 'universal' }}
+          path: src-tauri/target/${{ steps.args.outputs.dir }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 7

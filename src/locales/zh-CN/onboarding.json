@@ -1,0 +1,144 @@
+{
+  "actions": {
+    "close": "关闭引导",
+    "finish": "开始使用",
+    "finishKlipKit": "开始使用 KlipKit",
+    "next": "下一步",
+    "nextToReady": "下一步：权限与就绪",
+    "previous": "上一步",
+    "skip": "跳过",
+    "start": "开始设置"
+  },
+  "done": {
+    "cards": {
+      "open": {
+        "description": "用快捷键随时唤起剪贴板窗口。",
+        "title": "快速打开"
+      },
+      "preferences": {
+        "description": "之后仍可在偏好设置里调整快捷键、忽略应用和窗口行为。",
+        "title": "随时调整"
+      },
+      "search": {
+        "description": "复制内容后，可按关键词、类型或来源快速定位。",
+        "title": "立即搜索"
+      }
+    },
+    "description": "关键设置已经准备好，接下来就可以开始记录、搜索和复用复制过的内容。",
+    "logoAlt": "KlipKit 图标",
+    "title": "开始使用 KlipKit"
+  },
+  "ignoreApps": {
+    "description": "选择不需要记录的来源应用，密码管理器、密钥工具或临时窗口都可以放到忽略列表；右侧列表中的应用不会被写入剪贴板历史。",
+    "title": "设置忽略应用"
+  },
+  "legacyImport": {
+    "cardDescription": "KlipKit 会只读扫描旧版默认数据目录，并尝试跟随旧版配置中的自定义存储目录；不会修改旧目录或导入任何内容。",
+    "cardTitle": "旧版数据检测",
+    "description": "只保留导入决策需要的最少信息，并按需选择导入普通条目或收藏条目。",
+    "detecting": "正在检测旧版数据...",
+    "emptyDescription": "未发现旧版数据",
+    "importAction": "导入",
+    "importSectionTitle": "选择导入内容",
+    "importSummary": "已导入 {{imported}} 条，跳过 {{skipped}} 条；其中普通 {{normal}} 条，收藏 {{favorite}} 条。",
+    "noImportableNote": "检测到了旧目录，但还没有找到可导入的历史数据库或历史记录。详细检测过程已写入日志，便于排查自定义存储目录或数据库读取问题。",
+    "refresh": "重新检测",
+    "safeNote": "导入只会读取你勾选的旧版条目类型；未勾选的类型不会被带入当前库。",
+    "summary": {
+      "compactItems": "{{count}} 条可导入",
+      "detected": "检测结果",
+      "detectedValue": "已发现旧版数据",
+      "importable": "可导入条目",
+      "itemUnit": "条记录"
+    },
+    "title": "旧版数据",
+    "types": {
+      "favorite": "收藏条目",
+      "normal": "普通条目"
+    }
+  },
+  "permissions": {
+    "description": {
+      "macos": "KlipKit 在 macOS 上需要辅助功能和完全磁盘访问权限来完成核心工作流。",
+      "windows": "KlipKit 在 Windows 上需要管理员权限启动来完成部分系统级工作流。"
+    },
+    "title": "开启必要权限"
+  },
+  "quickSetup": {
+    "accentCardTitle": "品牌强调色",
+    "accentGraphite": "石墨灰",
+    "accentIndigo": "靛蓝",
+    "accentTeal": "青碧",
+    "accentVermilion": "朱砂橙",
+    "compactModeDesc": "缩小卡片间距，一屏展示更多历史条目",
+    "compactModeLabel": "紧凑卡片密度",
+    "description": "挑一个顺手的主题和唤起方式，几秒钟就能开始使用，之后随时可在设置里微调。",
+    "experienceCardTitle": "列表与粘贴体验",
+    "openClipboardLabel": "唤起主面板",
+    "plainPasteDesc": "默认去除富文本样式，直接粘贴为纯文本",
+    "plainPasteLabel": "默认纯文本粘贴",
+    "shortcutCardTitle": "唤起快捷键",
+    "themeAuto": "跟随系统",
+    "themeCardTitle": "外观主题",
+    "themeDark": "深色",
+    "themeLight": "浅色",
+    "title": "个性化快配",
+    "winVDesc": "接管系统 Win+V 快捷键呼出 KlipKit",
+    "winVLabel": "替代系统 Win+V"
+  },
+  "ready": {
+    "autoStartDesc": "登录系统后自动在托盘后台待命",
+    "autoStartLabel": "开机自动启动",
+    "description": "确认系统权限与常驻选项，一切就绪后即可随时唤起 KlipKit。",
+    "legacyHint": "如需从旧版数据或加密备份恢复历史，可随时前往「设置 → 存储与关于」操作。",
+    "permissionsTitle": "权限与常驻",
+    "redactSecretsDesc": "自动识别并遮罩密码、密钥与 Token 等敏感内容",
+    "redactSecretsLabel": "隐私自动脱敏",
+    "summaryShortcut": "唤起快捷键",
+    "summaryTheme": "外观与强调色",
+    "summaryTitle": "当前配置概览",
+    "tipPaste": "粘贴选中项",
+    "tipPlain": "粘贴为纯文本",
+    "tipPreview": "按住预览内容",
+    "tipsTitle": "常用操作提示",
+    "title": "权限与就绪",
+    "windowsReadyBadge": "已就绪"
+  },
+  "shell": {
+    "stepsLabel": "快速配置步骤",
+    "subtitle": "2 步快速配置"
+  },
+  "shortcuts": {
+    "description": "设置常用快捷键，之后也可以在偏好设置中随时修改。",
+    "title": "设置快捷键"
+  },
+  "steps": {
+    "done": "完成",
+    "ignoreApps": "忽略应用",
+    "legacyImport": "旧版数据",
+    "permissions": "权限",
+    "quickSetup": "个性化快配",
+    "ready": "权限与就绪",
+    "shortcuts": "快捷键",
+    "welcome": "欢迎"
+  },
+  "welcome": {
+    "description": "跨平台剪贴板管理器，帮你更快搜索、整理和复用复制过的内容。",
+    "features": {
+      "capture": {
+        "description": "自动收录文本、图片和文件记录，重要内容不用再反复复制。",
+        "title": "自动记录"
+      },
+      "reuse": {
+        "description": "通过快捷键、预览和快速操作，把常用内容直接送回当前工作流。",
+        "title": "高效复用"
+      },
+      "search": {
+        "description": "按关键词、类型和来源快速定位历史记录。",
+        "title": "即时搜索"
+      }
+    },
+    "logoAlt": "KlipKit 图标",
+    "title": "欢迎使用 KlipKit"
+  }
+}

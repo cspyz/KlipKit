@@ -1,0 +1,286 @@
+//! 系统托盘：Rust 侧实现。
+//!
+//! - icon 通过 `include_bytes!` 内嵌 `assets/tray.ico`（Windows）/ `assets/tray-mac.ico`（macOS），单文件绿色版与安装包均可直接加载。
+//! - 菜单文案做 i18n，跟随 `Appearance.language` 即时切换（见 [`crate::i18n::tray`]）。
+//! - 显隐跟随 `General.tray_icon`；语言或显隐变更后由 `commands/settings.rs` 调用 [`apply`] 同步。
+
+use anyhow::Context;
+use tauri::image::Image;
+use tauri::menu::{Menu, MenuBuilder, MenuItem, PredefinedMenuItem};
+use tauri::tray::TrayIconBuilder;
+#[cfg(target_os = "windows")]
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::clipboard::WatcherPause;
+use crate::core::Result;
+use crate::i18n::tray as tray_i18n;
+use crate::i18n::tray::Key;
+use crate::settings::{Language, Settings};
+#[cfg(target_os = "windows")]
+use crate::window::CLIPBOARD_WINDOW_LABEL;
+use crate::window::{self, PREFERENCE_WINDOW_LABEL};
+
+const TRAY_ID: &str = "app-tray";
+const GITHUB_URL: &str = "https://github.com/cspyz/KlipKit";
+
+#[cfg(target_os = "macos")]
+const EMBEDDED_TRAY_ICON: &[u8] = include_bytes!("../../assets/tray-mac.ico");
+#[cfg(not(target_os = "macos"))]
+const EMBEDDED_TRAY_ICON: &[u8] = include_bytes!("../../assets/tray.ico");
+
+const MENU_PREFERENCE: &str = "tray::preference";
+const MENU_TOGGLE_LISTEN: &str = "tray::toggle_listen";
+const MENU_PAUSE_5M: &str = "tray::pause_5m";
+const MENU_PAUSE_15M: &str = "tray::pause_15m";
+const MENU_OPEN_SOURCE: &str = "tray::open_source";
+const MENU_CHECK_FOR_UPDATES: &str = "tray::check_for_updates";
+const MENU_RELAUNCH: &str = "tray::relaunch";
+const MENU_EXIT: &str = "tray::exit";
+
+pub fn init(app: &AppHandle, settings: &Settings) -> Result<()> {
+    let lang = settings.appearance.language;
+    let version = app.package_info().version.to_string();
+    let paused = app
+        .try_state::<WatcherPause>()
+        .map(|s| s.is_paused())
+        .unwrap_or(false);
+
+    let icon = load_icon()?;
+    let menu = build_menu(app, lang, &version, paused)?;
+
+    let tray = TrayIconBuilder::with_id(TRAY_ID)
+        .icon(icon)
+        .icon_as_template(cfg!(target_os = "macos"))
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
+        .tooltip(format!("KlipKit v{version}"))
+        .menu(&menu)
+        .on_menu_event(|app, event| handle_menu_event(app, event.id().as_ref()))
+        .on_tray_icon_event(|tray, event| {
+            // macOS 左键已经走 show_menu_on_left_click，不在这里处理；
+            // Windows 左键单击显剪贴板窗口。
+            #[cfg(target_os = "windows")]
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                let app = tray.app_handle().clone();
+                if let Err(err) = window::toggle_window(&app, CLIPBOARD_WINDOW_LABEL) {
+                    log::error!("tray left-click toggle main failed: {err:?}");
+                }
+            }
+            #[cfg(not(target_os = "windows"))]
+            let _ = (tray, event);
+        })
+        .build(app)
+        .context("build tray icon failed")?;
+
+    if let Err(err) = tray.set_visible(settings.general.tray_icon) {
+        log::warn!("tray set_visible on init failed: {err}");
+    }
+
+    Ok(())
+}
+
+/// 根据最新 settings 更新菜单和可见性。语言变了就重建菜单；显隐位变了就 set_visible。
+pub fn apply(app: &AppHandle, settings: &Settings) -> Result<()> {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return Ok(());
+    };
+    let version = app.package_info().version.to_string();
+    let paused = app
+        .try_state::<WatcherPause>()
+        .map(|s| s.is_paused())
+        .unwrap_or(false);
+    let menu = build_menu(app, settings.appearance.language, &version, paused)?;
+    tray.set_menu(Some(menu)).context("tray set_menu failed")?;
+    tray.set_visible(settings.general.tray_icon)
+        .context("tray set_visible failed")?;
+    Ok(())
+}
+
+/// 对外暴露的托盘菜单刷新入口：监听状态 / 定时器自动恢复时同步托盘菜单文案。
+pub fn refresh_menu(app: &AppHandle) {
+    if let Err(err) = rebuild_menu(app) {
+        log::warn!("refresh tray menu failed: {err}");
+    }
+}
+
+/// 重建菜单但不动可见性，用于「停止/开启监听」翻转后只刷文案。
+fn rebuild_menu(app: &AppHandle) -> Result<()> {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return Ok(());
+    };
+    let lang = app
+        .try_state::<crate::settings::SettingsStore>()
+        .map(|s| s.snapshot().appearance.language)
+        .unwrap_or_default();
+    let version = app.package_info().version.to_string();
+    let paused = app
+        .try_state::<WatcherPause>()
+        .map(|s| s.is_paused())
+        .unwrap_or(false);
+    let menu = build_menu(app, lang, &version, paused)?;
+    tray.set_menu(Some(menu)).context("tray set_menu failed")?;
+    Ok(())
+}
+
+fn load_icon() -> Result<Image<'static>> {
+    Ok(Image::from_bytes(EMBEDDED_TRAY_ICON).context("decode embedded tray icon")?)
+}
+
+fn build_menu(
+    app: &AppHandle,
+    lang: Language,
+    version: &str,
+    paused: bool,
+) -> Result<Menu<tauri::Wry>> {
+    let preference = MenuItem::with_id(
+        app,
+        MENU_PREFERENCE,
+        tray_i18n::label(lang, Key::Preference),
+        true,
+        None::<&str>,
+    )
+    .context("build preference menu item")?;
+    let toggle_listen = MenuItem::with_id(
+        app,
+        MENU_TOGGLE_LISTEN,
+        tray_i18n::label(
+            lang,
+            if paused {
+                Key::ResumeListening
+            } else {
+                Key::StopListening
+            },
+        ),
+        true,
+        None::<&str>,
+    )
+    .context("build toggle_listen menu item")?;
+    let pause_5m = MenuItem::with_id(
+        app,
+        MENU_PAUSE_5M,
+        tray_i18n::label(lang, Key::Pause5Minutes),
+        true,
+        None::<&str>,
+    )
+    .context("build pause_5m menu item")?;
+    let pause_15m = MenuItem::with_id(
+        app,
+        MENU_PAUSE_15M,
+        tray_i18n::label(lang, Key::Pause15Minutes),
+        true,
+        None::<&str>,
+    )
+    .context("build pause_15m menu item")?;
+    let open_source = MenuItem::with_id(
+        app,
+        MENU_OPEN_SOURCE,
+        tray_i18n::label(lang, Key::OpenSourceAddress),
+        true,
+        None::<&str>,
+    )
+    .context("build open_source menu item")?;
+    let check_for_updates = MenuItem::with_id(
+        app,
+        MENU_CHECK_FOR_UPDATES,
+        tray_i18n::label(lang, Key::CheckForUpdates),
+        true,
+        None::<&str>,
+    )
+    .context("build check_for_updates menu item")?;
+    let version_item = MenuItem::with_id(
+        app,
+        "tray::version",
+        format!("{} {}", tray_i18n::label(lang, Key::Version), version),
+        false,
+        None::<&str>,
+    )
+    .context("build version menu item")?;
+    let relaunch = MenuItem::with_id(
+        app,
+        MENU_RELAUNCH,
+        tray_i18n::label(lang, Key::Relaunch),
+        true,
+        None::<&str>,
+    )
+    .context("build relaunch menu item")?;
+    let exit = MenuItem::with_id(
+        app,
+        MENU_EXIT,
+        tray_i18n::label(lang, Key::Exit),
+        true,
+        None::<&str>,
+    )
+    .context("build exit menu item")?;
+    let sep1 = PredefinedMenuItem::separator(app).context("build separator")?;
+    let sep2 = PredefinedMenuItem::separator(app).context("build separator")?;
+
+    MenuBuilder::new(app)
+        .items(&[
+            &preference,
+            &toggle_listen,
+            &pause_5m,
+            &pause_15m,
+            &sep1,
+            &open_source,
+            &check_for_updates,
+            &sep2,
+            &version_item,
+            &relaunch,
+            &exit,
+        ])
+        .build()
+        .context("build tray menu")
+        .map_err(Into::into)
+}
+
+fn handle_menu_event(app: &AppHandle, id: &str) {
+    match id {
+        MENU_PREFERENCE => {
+            if let Err(err) = window::show_window(app, PREFERENCE_WINDOW_LABEL) {
+                log::error!("tray open preference failed: {err:?}");
+            }
+        }
+        MENU_TOGGLE_LISTEN => {
+            if let Some(pause) = app.try_state::<WatcherPause>() {
+                if pause.is_paused() {
+                    pause.resume(app);
+                    log::info!("clipboard watcher resumed from tray");
+                } else {
+                    pause.pause_indefinitely(app);
+                    log::info!("clipboard watcher paused from tray");
+                }
+            }
+        }
+        MENU_PAUSE_5M => {
+            if let Some(pause) = app.try_state::<WatcherPause>() {
+                pause.pause_for_minutes(app, 5);
+                log::info!("clipboard watcher paused for 5 minutes from tray");
+            }
+        }
+        MENU_PAUSE_15M => {
+            if let Some(pause) = app.try_state::<WatcherPause>() {
+                pause.pause_for_minutes(app, 15);
+                log::info!("clipboard watcher paused for 15 minutes from tray");
+            }
+        }
+        MENU_OPEN_SOURCE => {
+            if let Err(err) = app.opener().open_url(GITHUB_URL, None::<&str>) {
+                log::error!("tray open url failed: {err:?}");
+            }
+        }
+        MENU_CHECK_FOR_UPDATES => {
+            if let Err(err) = window::show_window(app, window::UPDATE_WINDOW_LABEL) {
+                log::error!("tray open update window failed: {err:?}");
+            }
+        }
+        MENU_RELAUNCH => app.restart(),
+        MENU_EXIT => app.exit(0),
+        _ => {}
+    }
+}

@@ -1,0 +1,32 @@
+KlipKit (based on EcoPaste)
+
+This repository contains KlipKit, a modified and enhanced derivative work
+originally based on EcoPaste (v1.1.0), developed by ayangweb / EcoPasteHub
+and licensed under the Apache License, Version 2.0.
+
+Upstream Project:
+- Original Repository: https://github.com/ayangweb/EcoPaste (https://github.com/EcoPasteHub/EcoPaste)
+- Original Copyright: Copyright 2026 ayangweb
+- Original License: Apache License, Version 2.0 (see ./LICENSE)
+- Derivative Modifications: Copyright 2026 cspyz
+
+Summary of Modifications in KlipKit v1.0.0:
+- Independent brand identity, icon suite, and redesigned desktop UI architecture
+  (Lucide icon unification, semantic type badges on clipboard cards, inline
+  collapsible filter drawer, card-style Quick Control Center, 2-step quick
+  onboarding, Top-Nav + Bento Preferences Center, polished Update window, and
+  route-level lazy loading / vendor chunk splitting).
+- Windows stability & packaging enhancements (single-file portable `.exe` with
+  embedded tray icons, pinned-window Enter key navigation hook sync, anti-loop
+  / internal-copy suppression with user toggle, 0x0 window-state recovery,
+  modifier key release safety before Ctrl+V, and DirectComposition /
+  virtual-list scroll smoothness).
+- Clipboard workflow enhancements (group export to local directory and Markdown /
+  TXT, multi-select batch management, image stitching, two-item text diff viewer,
+  7-day soft-delete recycle bin with 5-second undo toast, regex search &
+  match highlighting, 17 text transforms with submenu & undo stack, Paste Stack
+  queue preview, quick plain-paste toggle, auto-group priority & backfill, and
+  scheduled auto-backups with storage maintenance).
+- Standalone Image Viewer upgrades (wheel zoom, rotate/flip, crop, lightweight
+  annotations & irreversible mosaic, PNG/JPG/WebP export with quality slider,
+  borderless pin mode, Windows OCR, and offline QR code scanning / generation).

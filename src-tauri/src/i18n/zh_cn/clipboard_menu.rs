@@ -1,0 +1,43 @@
+use crate::i18n::keys::ClipboardMenuKey as Key;
+
+/// 返回简体中文剪贴板列表项右键菜单文案。
+pub fn label(key: Key) -> &'static str {
+    match key {
+        Key::Paste => "粘贴",
+        Key::PasteAsPlainText => "粘贴为纯文本",
+        Key::PasteAsPath => "粘贴为路径",
+        Key::Copy => "复制",
+        Key::ViewImage => "查看图片",
+        Key::OcrImage => "识别文字",
+        Key::SaveImage => "保存图片",
+        Key::OpenLink => "打开链接",
+        Key::SendEmail => "发送邮件",
+        Key::RevealInFinder => "在访达中显示",
+        Key::RevealInExplorer => "在资源管理器中显示",
+        Key::Favorite => "收藏",
+        Key::Unfavorite => "取消收藏",
+        Key::PinItem => "置顶",
+        Key::UnpinItem => "取消置顶",
+        Key::MoveToGroup => "移动到分组",
+        Key::RemoveFromGroup => "移出分组",
+        Key::AddNote => "添加备注",
+        Key::EditNote => "编辑备注",
+        Key::EditText => "编辑文本",
+        Key::TransformText => "快速转换",
+        Key::TransformTrimWhitespace => "去除首尾空白",
+        Key::TransformCollapseBlankLines => "合并空行",
+        Key::TransformJsonPretty => "JSON 美化",
+        Key::TransformJsonMinify => "JSON 压缩",
+        Key::TransformUrlDecode => "URL 解码",
+        Key::TransformBase64Decode => "Base64 解码",
+        Key::TransformDedupeLines => "按行去重",
+        Key::TransformSortLinesAsc => "按行升序排列",
+        Key::TransformExtractUrls => "提取链接 (URL)",
+        Key::TransformExtractIps => "提取 IP 地址",
+        Key::TransformExtractEmails => "提取邮箱地址",
+        Key::TransformStripHtmlMarkdown => "去除 HTML/Markdown",
+        Key::ShowQrCode => "生成二维码",
+        Key::DecodeQr => "识别二维码",
+        Key::Delete => "删除",
+    }
+}
