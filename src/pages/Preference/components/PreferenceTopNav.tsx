@@ -3,6 +3,7 @@ import type { ChangeEvent, FC } from "react";
 import { useTranslation } from "react-i18next";
 import KlipKitLogo from "@/components/KlipKitLogo";
 import { cn } from "@/utils/cn";
+import { isMac } from "@/utils/is";
 import { preferenceTabs } from "../config/preferenceSchema";
 import { APP_NAME_PLACEHOLDER, PREFERENCE_TAB_META } from "../constants";
 import type { PreferenceTabId } from "../types/preferences";
@@ -41,7 +42,10 @@ const PreferenceTopNav: FC<PreferenceTopNavProps> = (props) => {
 
   return (
     <header
-      className="relative z-10 shrink-0 border-ant-border-secondary border-b bg-ant-container px-5 py-3"
+      className={cn(
+        "relative z-10 shrink-0 border-ant-border-secondary border-b bg-ant-container py-3 pr-5",
+        isMac ? "pl-20" : "pl-5",
+      )}
       data-tauri-drag-region
     >
       <div

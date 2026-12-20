@@ -1,6 +1,9 @@
 name: build-macos
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       arch:
@@ -61,6 +64,8 @@ jobs:
           esac >> "$GITHUB_OUTPUT"
 
       - name: Build dmg
+        env:
+          PLATFORM: macos-latest
         run: pnpm tauri build ${{ steps.args.outputs.target }} --bundles dmg
 
       - name: Show bundle

@@ -373,7 +373,7 @@ const ClipboardCard: FC<ClipboardCardProps> = (props) => {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {!hovered || selectionMode ? (
+          {(!hovered || selectionMode) && (item.isPinned || item.isFavorite) ? (
             <div className="flex items-center gap-1 text-[11px] text-ant-tertiary">
               {item.isPinned ? (
                 <i
@@ -386,9 +386,6 @@ const ClipboardCard: FC<ClipboardCardProps> = (props) => {
                   aria-hidden="true"
                   className="i-lucide:bookmark text-ant-warning text-xs!"
                 />
-              ) : null}
-              {item.displayCreatedAt ? (
-                <span className="tabular-nums">{item.displayCreatedAt}</span>
               ) : null}
             </div>
           ) : null}
