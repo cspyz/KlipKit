@@ -89,13 +89,13 @@ jobs:
             exit 1
           }
 
-      - name: Stage release assets and checksums
+      - name: Stage Windows release assets
         shell: pwsh
         run: |
           $ver = "${{ steps.meta.outputs.version }}"
-          New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
+          New-Item -ItemType Directory -Force -Path "release-assets-win" | Out-Null
 
-          $portableTarget = "release-assets\KlipKit_${ver}_x64_portable.exe"
+          $portableTarget = "release-assets-win\KlipKit_${ver}_x64_portable.exe"
           Copy-Item -LiteralPath "src-tauri\target\release\KlipKit.exe" -Destination $portableTarget -Force
 
           $nsisFiles = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis" -Filter "*-setup.exe"
@@ -104,22 +104,96 @@ jobs:
             exit 1
           }
           foreach ($file in $nsisFiles) {
-            Copy-Item -LiteralPath $file.FullName -Destination "release-assets\$($file.Name)" -Force
+            Copy-Item -LiteralPath $file.FullName -Destination "release-assets-win\$($file.Name)" -Force
           }
 
-          $hashLines = Get-ChildItem -Path "release-assets" -File | Sort-Object Name | ForEach-Object {
-            $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$h  $($_.Name)"
-          }
-          $hashLines | Set-Content -Path "release-assets\SHA256SUMS.txt" -Encoding utf8
-
-          Get-ChildItem -Path "release-assets" | Select-Object Name, Length
+          Get-ChildItem -Path "release-assets-win" | Select-Object Name, Length
 
       - name: Upload Windows release assets
         uses: actions/upload-artifact@v4
         with:
           name: klipkit-release-windows
-          path: release-assets/*
+          path: release-assets-win/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-macos:
+    name: Build macOS Universal Release Asset
+    runs-on: macos-latest
+    steps:
+      - name: Resolve tag and version
+        id: meta
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            tag="${{ inputs.tag_name }}"
+          fi
+          if [[ ! "${tag}" =~ ^v[0-9]+ ]]; then
+            echo "::error::Release tag must start with v followed by a version, got '${tag}'."
+            exit 1
+          fi
+          echo "tag_name=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "version=${tag#v}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag_name }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Verify macOS targets
+        shell: bash
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustup target list --installed | grep -qx aarch64-apple-darwin
+          rustup target list --installed | grep -qx x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build macOS universal dmg
+        env:
+          PLATFORM: macos-latest
+        run: pnpm tauri build --target universal-apple-darwin --bundles dmg
+
+      - name: Stage macOS release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="${{ steps.meta.outputs.version }}"
+          mkdir -p release-assets-mac
+          dmg_file="$(find src-tauri/target/universal-apple-darwin/release/bundle/dmg -maxdepth 1 -name '*.dmg' | head -n 1)"
+          if [[ -z "${dmg_file}" ]]; then
+            echo "::error::macOS universal dmg not found."
+            exit 1
+          fi
+          cp "${dmg_file}" "release-assets-mac/KlipKit_${ver}_universal.dmg"
+          ls -lh release-assets-mac
+
+      - name: Upload macOS release asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: klipkit-release-macos
+          path: release-assets-mac/*
           if-no-files-found: error
           retention-days: 7
 
@@ -127,6 +201,7 @@ jobs:
     name: Publish GitHub Release
     needs:
       - build-windows
+      - build-macos
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -143,7 +218,13 @@ jobs:
           name: klipkit-release-windows
           path: release-assets
 
-      - name: Build release notes and publish
+      - name: Download macOS release asset
+        uses: actions/download-artifact@v4
+        with:
+          name: klipkit-release-macos
+          path: release-assets
+
+      - name: Generate unified checksums and publish
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -151,6 +232,12 @@ jobs:
           VERSION: ${{ needs.build-windows.outputs.version }}
         run: |
           set -euo pipefail
+
+          (
+            cd release-assets
+            sha256sum *.exe *.dmg | sort -k2 > SHA256SUMS.txt
+          )
+          ls -lh release-assets
 
           extract_changelog_section() {
             local file="$1"
@@ -182,7 +269,8 @@ jobs:
             echo "| --- | --- |"
             echo "| \`KlipKit_${VERSION}_x64_portable.exe\` | **Windows 绿色单文件便携版**，双击即用，无需安装 |"
             echo "| \`KlipKit_${VERSION}_x64-setup.exe\` | **Windows 安装包（NSIS）**，自动注册开始菜单与 \`.klipkitbak\` 文件关联 |"
-            echo "| \`SHA256SUMS.txt\` | 安装包与便携版 SHA-256 校验值 |"
+            echo "| \`KlipKit_${VERSION}_universal.dmg\` | **macOS 通用安装包（Apple Silicon + Intel）**，首次打开如提示未签名请右键打开或执行 \`xattr -cr /Applications/KlipKit.app\` |"
+            echo "| \`SHA256SUMS.txt\` | 全平台安装包与便携版 SHA-256 校验值 |"
             echo ""
             echo "---"
             echo ""
