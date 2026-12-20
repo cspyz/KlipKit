@@ -7,8 +7,9 @@ name: Release CI
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Release tag to build, for example v0.6.0-beta.4"
+        description: "Release tag to build, for example v1.0.0"
         required: true
+        default: "v1.0.0"
         type: string
 
 permissions:
@@ -19,255 +20,189 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release-metadata:
-    name: Prepare Release
-    runs-on: ubuntu-latest
+  build-windows:
+    name: Build Windows Release Assets
+    runs-on: windows-latest
     outputs:
-      prerelease: ${{ steps.release.outputs.prerelease }}
-      release_id: ${{ steps.release.outputs.release_id }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Create draft release from changelogs
-        id: release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+      - name: Resolve tag and version
+        id: meta
+        shell: pwsh
         run: |
-          set -euo pipefail
-
-          tag_name="${GITHUB_REF_NAME}"
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            tag_name="${INPUT_TAG_NAME}"
-          fi
-
-          if [[ ! "${tag_name}" =~ ^v[0-9]+ ]]; then
-            echo "::error::Release tag must start with v followed by a version, got '${tag_name}'."
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag_name }}" } else { "${{ github.ref_name }}" }
+          if ($tag -notmatch '^v[0-9]+') {
+            Write-Error "Release tag must start with v followed by a version, got '$tag'."
             exit 1
-          fi
-
-          git fetch --force --tags
-          if ! git rev-parse --verify --quiet "refs/tags/${tag_name}" >/dev/null; then
-            echo "::error::Tag '${tag_name}' does not exist."
-            exit 1
-          fi
-
-          git checkout --detach "refs/tags/${tag_name}"
-
-          if [[ ! -f CHANGELOG.md ]]; then
-            echo "::error::CHANGELOG.md is required. Run release-it before pushing the release tag."
-            exit 1
-          fi
-          if [[ ! -f CHANGELOG.zh-CN.md ]]; then
-            echo "::error::CHANGELOG.zh-CN.md is required. Run release-it before pushing the release tag."
-            exit 1
-          fi
-
-          version="${tag_name#v}"
-          extract_changelog_section() {
-            local file="$1"
-            local output="$2"
-
-            awk -v version="${version}" '
-            function is_target_heading(line) {
-              return line ~ "^##[[:space:]]+\\[?" version "\\]?"
-            }
-
-            /^##[[:space:]]+/ {
-              if (capture) {
-                exit
-              }
-
-              if (is_target_heading($0)) {
-                capture = 1
-                next
-              }
-            }
-
-            capture {
-              print
-            }
-            ' "${file}" | sed '/./,$!d' > "${output}"
           }
+          $ver = $tag.Substring(1)
+          "tag_name=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
-          extract_changelog_section CHANGELOG.md release-body-en.md
-          extract_changelog_section CHANGELOG.zh-CN.md release-body-zh.md
-
-          if [[ ! -s release-body-en.md ]]; then
-            echo "::error::CHANGELOG.md does not contain a release section for ${version}."
-            exit 1
-          fi
-          if [[ ! -s release-body-zh.md ]]; then
-            echo "::error::CHANGELOG.zh-CN.md does not contain a release section for ${version}."
-            exit 1
-          fi
-
-          {
-            cat release-body-en.md
-            printf '\n\n<hr>\n\n'
-            cat release-body-zh.md
-          } > release-body.md
-
-          prerelease=false
-          if [[ "${version}" == *-* ]]; then
-            prerelease=true
-          fi
-
-          title="${tag_name}"
-          if gh release view "${tag_name}" >/dev/null 2>&1; then
-            if [[ "${prerelease}" == "true" ]]; then
-              gh release edit "${tag_name}" --draft --prerelease --title "${title}" --notes-file release-body.md
-            else
-              gh release edit "${tag_name}" --draft --title "${title}" --notes-file release-body.md
-            fi
-          else
-            if [[ "${prerelease}" == "true" ]]; then
-              gh release create "${tag_name}" --draft --prerelease --title "${title}" --notes-file release-body.md --verify-tag
-            else
-              gh release create "${tag_name}" --draft --title "${title}" --notes-file release-body.md --verify-tag
-            fi
-          fi
-
-          release_id="$(gh release view "${tag_name}" --json databaseId --jq .databaseId)"
-
-          {
-            echo "prerelease=${prerelease}"
-            echo "release_id=${release_id}"
-            echo "tag_name=${tag_name}"
-          } >> "${GITHUB_OUTPUT}"
-
-  build-app:
-    name: Build ${{ matrix.label }}
-    needs: release-metadata
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: macOS Apple Silicon
-            os: macos-latest
-            target: aarch64-apple-darwin
-          - label: macOS Intel
-            os: macos-latest
-            target: x86_64-apple-darwin
-          - label: Windows x64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-          - label: Windows ARM64
-            os: windows-latest
-            target: aarch64-pc-windows-msvc
-    runs-on: ${{ matrix.os }}
-    steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref }}
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.96.0
-        with:
-          targets: ${{ matrix.target }}
+          ref: ${{ steps.meta.outputs.tag_name }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Tauri icons
-        run: pnpm build:icon
-        env:
-          PLATFORM: ${{ matrix.os }}
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@1.96.0
 
-      - name: Cache cargo
+      - name: Rust cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
 
-      - name: Extract changelog body
-        id: changelog
+      - name: Build Windows portable exe & NSIS installer
+        run: pnpm tauri build --bundles nsis
+
+      - name: Smoke test portable exe
+        shell: pwsh
+        run: |
+          $dataRoot = Join-Path $env:LOCALAPPDATA "com.cspyz.klipkit"
+          if (Test-Path $dataRoot) { Remove-Item -Recurse -Force $dataRoot }
+          $settingsFile = Join-Path $dataRoot "prod\config\settings.json"
+          $p = Start-Process -FilePath "src-tauri\target\release\KlipKit.exe" -PassThru
+          for ($i = 0; $i -lt 50; $i++) {
+            if ($p.HasExited -or (Test-Path $settingsFile)) { break }
+            Start-Sleep -Milliseconds 500
+          }
+          $exited = $p.HasExited
+          if (-not $exited) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
+          Write-Host "EXITED=$exited EXIT_CODE=$($p.ExitCode)"
+          if ($exited) {
+            Write-Error "KlipKit.exe exited prematurely (exit code: $($p.ExitCode))"
+            exit 1
+          }
+
+      - name: Stage release assets and checksums
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
+
+          $portableTarget = "release-assets\KlipKit_${ver}_x64_portable.exe"
+          Copy-Item -LiteralPath "src-tauri\target\release\KlipKit.exe" -Destination $portableTarget -Force
+
+          $nsisFiles = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis" -Filter "*-setup.exe"
+          if (-not $nsisFiles) {
+            Write-Error "NSIS setup exe not found."
+            exit 1
+          }
+          foreach ($file in $nsisFiles) {
+            Copy-Item -LiteralPath $file.FullName -Destination "release-assets\$($file.Name)" -Force
+          }
+
+          $hashLines = Get-ChildItem -Path "release-assets" -File | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          }
+          $hashLines | Set-Content -Path "release-assets\SHA256SUMS.txt" -Encoding utf8
+
+          Get-ChildItem -Path "release-assets" | Select-Object Name, Length
+
+      - name: Upload Windows release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: klipkit-release-windows
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-release:
+    name: Publish GitHub Release
+    needs:
+      - build-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.build-windows.outputs.tag_name }}
+
+      - name: Download Windows release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: klipkit-release-windows
+          path: release-assets
+
+      - name: Build release notes and publish
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.build-windows.outputs.tag_name }}
+          VERSION: ${{ needs.build-windows.outputs.version }}
         run: |
           set -euo pipefail
-
-          tag_name="${{ needs.release-metadata.outputs.tag_name }}"
-          version="${tag_name#v}"
 
           extract_changelog_section() {
             local file="$1"
             local output="$2"
 
-            awk -v version="${version}" '
-            function is_target_heading(line) {
-              return line ~ "^##[[:space:]]+\\[?" version "\\]?"
-            }
-
+            awk -v ver="${VERSION}" '
             /^##[[:space:]]+/ {
               if (capture) {
                 exit
               }
-
-              if (is_target_heading($0)) {
+              if (index($0, "## " ver) == 1 || index($0, "## [" ver "]") == 1) {
                 capture = 1
                 next
               }
             }
-
             capture {
               print
             }
             ' "${file}" | sed '/./,$!d' > "${output}"
           }
 
-          extract_changelog_section CHANGELOG.md release-body-en.md
           extract_changelog_section CHANGELOG.zh-CN.md release-body-zh.md
-
-          if [[ ! -s release-body-en.md ]]; then
-            echo "::error::CHANGELOG.md does not contain a release section for ${version}."
-            exit 1
-          fi
-          if [[ ! -s release-body-zh.md ]]; then
-            echo "::error::CHANGELOG.zh-CN.md does not contain a release section for ${version}."
-            exit 1
-          fi
+          extract_changelog_section CHANGELOG.md release-body-en.md
 
           {
-            cat release-body-en.md
-            printf '\n\n<hr>\n\n'
-            cat release-body-zh.md
+            echo "## 📦 下载说明 / Downloads"
+            echo ""
+            echo "| 文件 | 适用场景 |"
+            echo "| --- | --- |"
+            echo "| \`KlipKit_${VERSION}_x64_portable.exe\` | **Windows 绿色单文件便携版**，双击即用，无需安装 |"
+            echo "| \`KlipKit_${VERSION}_x64-setup.exe\` | **Windows 安装包（NSIS）**，自动注册开始菜单与 \`.klipkitbak\` 文件关联 |"
+            echo "| \`SHA256SUMS.txt\` | 安装包与便携版 SHA-256 校验值 |"
+            echo ""
+            echo "---"
+            echo ""
+            if [[ -s release-body-zh.md ]]; then
+              cat release-body-zh.md
+            fi
+            if [[ -s release-body-en.md ]]; then
+              printf '\n\n<hr>\n\n'
+              cat release-body-en.md
+            fi
           } > release-body.md
 
-          delimiter="CHANGELOG_BODY_${RANDOM}_${RANDOM}"
-          {
-            echo "body<<${delimiter}"
-            cat release-body.md
-            echo "${delimiter}"
-          } >> "${GITHUB_OUTPUT}"
+          prerelease_flag=""
+          if [[ "${VERSION}" == *-* ]]; then
+            prerelease_flag="--prerelease"
+          fi
 
-      - name: Build and upload app
-        uses: tauri-apps/tauri-action@v1
-        env:
-          CI: false
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          PLATFORM: ${{ matrix.os }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          args: --target ${{ matrix.target }}
-          prerelease: ${{ needs.release-metadata.outputs.prerelease }}
-          releaseBody: ${{ steps.changelog.outputs.body }}
-          releaseId: ${{ needs.release-metadata.outputs.release_id }}
-          retryAttempts: 3
-          tagName: ${{ needs.release-metadata.outputs.tag_name }}
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release edit "${TAG_NAME}" --draft=false ${prerelease_flag} --title "KlipKit ${TAG_NAME}" --notes-file release-body.md
+            gh release upload "${TAG_NAME}" release-assets/* --clobber
+          else
+            gh release create "${TAG_NAME}" release-assets/* ${prerelease_flag} --title "KlipKit ${TAG_NAME}" --notes-file release-body.md --verify-tag
+          fi
