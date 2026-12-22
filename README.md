@@ -20,6 +20,18 @@
 
 ---
 
+## Screenshots
+
+| Compact Clipboard Panel (`410×600`) | Top-Nav + Bento Preferences |
+| :---: | :---: |
+| <img src="./docs/screenshots/clipboard-panel.png" alt="KlipKit Clipboard Panel" width="420" /> | <img src="./docs/screenshots/preferences-bento.png" alt="KlipKit Preferences Bento Overview" width="460" /> |
+
+| 2-Step Quick Setup Wizard | macOS Desktop Preview |
+| :---: | :---: |
+| <img src="./docs/screenshots/onboarding.png" alt="KlipKit 2-Step Quick Setup" width="440" /> | <img src="./docs/screenshots/macos-desktop.png" alt="KlipKit macOS Desktop" width="460" /> |
+
+---
+
 ## Highlights
 
 KlipKit is built on a **Rust-first Tauri v2 + React 19** architecture: clipboard monitoring, SQLite FTS5 indexing, deduplication, secret redaction, image processing, and global shortcuts run natively in Rust, while secondary windows load lazily on demand and all data stays strictly on your machine.

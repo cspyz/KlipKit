@@ -20,6 +20,18 @@
 
 ---
 
+## 界面预览
+
+| 主剪贴板面板（`410×600`） | 偏好设置中心 · Bento 概览 |
+| :---: | :---: |
+| <img src="./docs/screenshots/clipboard-panel.png" alt="KlipKit 主剪贴板面板" width="420" /> | <img src="./docs/screenshots/preferences-bento.png" alt="KlipKit 偏好设置中心" width="460" /> |
+
+| 极简 2 步快速配置向导 | macOS 桌面实景 |
+| :---: | :---: |
+| <img src="./docs/screenshots/onboarding.png" alt="KlipKit 首次启动 2 步快启" width="440" /> | <img src="./docs/screenshots/macos-desktop.png" alt="KlipKit macOS 桌面实景" width="460" /> |
+
+---
+
 ## 核心亮点
 
 KlipKit 采用 **Rust-first + Tauri v2 + React 19** 架构：剪贴板监听、SQLite FTS5 全文索引、去重、敏感内容脱敏、图片处理、全局快捷键等底层逻辑全部在 Rust 中运行，前端按窗口路由懒加载，所有数据完全保存在本地。
