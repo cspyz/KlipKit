@@ -26,9 +26,9 @@
 | :---: | :---: |
 | <img src="./docs/screenshots/clipboard-panel.png" alt="KlipKit 主剪贴板面板" width="420" /> | <img src="./docs/screenshots/preferences-bento.png" alt="KlipKit 偏好设置中心" width="460" /> |
 
-| 极简 2 步快速配置向导 | macOS 桌面实景 |
-| :---: | :---: |
-| <img src="./docs/screenshots/onboarding.png" alt="KlipKit 首次启动 2 步快启" width="440" /> | <img src="./docs/screenshots/macos-desktop.png" alt="KlipKit macOS 桌面实景" width="460" /> |
+| 极简 2 步快速配置向导 |
+| :---: |
+| <img src="./docs/screenshots/onboarding.png" alt="KlipKit 首次启动 2 步快启" width="680" /> |
 
 ---
 
